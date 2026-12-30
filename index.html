@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="he">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#4f46e5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="מתרגלים">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>מתרגלים למבחן</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#1f2433;--muted:#6b7280;--line:#e5e7eb;--pri:#4f46e5;--pri2:#eef2ff;
+--ok:#16a34a;--okbg:#ecfdf3;--bad:#dc2626;--badbg:#fef2f2;--mid:#d97706;--midbg:#fffbeb;--new:#9ca3af;--code:#0f172a;}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Rubik,'Segoe UI',Arial,sans-serif;font-size:17px;line-height:1.5}
+#app{max-width:780px;margin:0 auto;padding:14px 14px 60px}
+h1{font-size:1.5rem;margin:.2em 0 .4em}h2{font-size:1.2rem;margin:.2em 0 .5em}h3{font-size:1.05rem;margin:.8em 0 .3em}
+p{margin:.35em 0}ul{margin:.3em 0;padding-inline-start:1.3em}li{margin:.2em 0}
+.card{background:var(--card);border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.muted{color:var(--muted);font-size:.92rem}
+button{font-family:inherit;font-size:1rem;cursor:pointer;border:0;border-radius:12px;padding:12px 16px;background:var(--pri);color:#fff;font-weight:500}
+button:disabled{opacity:.5;cursor:default}
+button.sec{background:var(--pri2);color:var(--pri)}
+button.ghost{background:transparent;color:var(--muted);padding:6px 10px;font-weight:400}
+button.big{width:100%;text-align:start;padding:16px 18px;margin:6px 0;font-size:1.08rem;display:flex;justify-content:space-between;align-items:center}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.names{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+.names button{background:var(--pri2);color:var(--pri);font-size:1.1rem;padding:14px 22px}
+.names button.on{background:var(--pri);color:#fff}
+input[type=text],input[type=password],textarea{font-family:inherit;font-size:1.05rem;width:100%;padding:12px;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+input:focus,textarea:focus{outline:none;border-color:var(--pri)}
+.err{color:var(--bad);margin:8px 0}
+code{font-family:Consolas,Menlo,'Courier New',monospace;background:#eef0f5;padding:1px 6px;border-radius:6px;font-size:.92em;direction:ltr;unicode-bidi:isolate}
+pre.code{font-family:Consolas,Menlo,'Courier New',monospace;background:var(--code);color:#e2e8f0;padding:12px 14px;border-radius:12px;overflow-x:auto;direction:ltr;text-align:left;font-size:.98rem;line-height:1.45;margin:8px 0;white-space:pre}
+pre.out{font-family:Consolas,Menlo,'Courier New',monospace;background:#f1f5f9;border:1px solid var(--line);padding:10px 12px;border-radius:10px;direction:ltr;text-align:left;white-space:pre-wrap;margin:6px 0;min-height:2.4em}
+.ltr{direction:ltr;text-align:left;font-family:Consolas,Menlo,'Courier New',monospace}
+.topic{display:block;width:100%;text-align:start;background:var(--card);color:var(--ink);border:1px solid var(--line);margin:8px 0;padding:12px 14px}
+.topic .t{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:500}
+.bar{height:9px;background:#eceef3;border-radius:9px;overflow:hidden;margin-top:8px}
+.bar>i{display:block;height:100%;border-radius:9px;background:var(--pri)}
+.badge{font-size:.8rem;padding:2px 10px;border-radius:20px;white-space:nowrap;font-weight:500}
+.b-new{background:#f3f4f6;color:#6b7280}.b-weak{background:var(--badbg);color:var(--bad)}.b-ok{background:var(--midbg);color:var(--mid)}.b-strong{background:var(--okbg);color:var(--ok)}
+.i-new{background:var(--new)!important}.i-weak{background:var(--bad)!important}.i-ok{background:var(--mid)!important}.i-strong{background:var(--ok)!important}
+.chip{display:inline-block;background:var(--pri2);color:var(--pri);border-radius:20px;padding:2px 12px;font-size:.85rem}
+.opts{display:grid;gap:8px;margin-top:10px}
+.opt{background:#fff;color:var(--ink);border:2px solid var(--line);text-align:start;font-weight:400}
+.opt:hover:not(:disabled){border-color:var(--pri)}
+.opt.right{border-color:var(--ok);background:var(--okbg)}.opt.wrong{border-color:var(--bad);background:var(--badbg)}
+.fb{border-radius:12px;padding:12px 14px;margin-top:12px}
+.fb.ok{background:var(--okbg);border:1px solid #bbf7d0}.fb.bad{background:var(--badbg);border:1px solid #fecaca}.fb.info{background:var(--midbg);border:1px solid #fde68a}
+.fb .ex{margin-top:6px}
+.editor textarea{font-family:Consolas,Menlo,'Courier New',monospace;direction:ltr;text-align:left;min-height:150px;background:var(--code);color:#e2e8f0;border-color:#1e293b;line-height:1.45;tab-size:4;white-space:pre}
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;direction:ltr}
+.tools button{background:#e2e8f0;color:#0f172a;padding:6px 10px;font-family:Consolas,Menlo,monospace;font-size:.95rem;border-radius:8px}
+.progress{height:6px;background:#e5e7eb;border-radius:6px;overflow:hidden}.progress>i{display:block;height:100%;background:var(--pri)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
+.stat{background:#f8fafc;border-radius:12px;padding:10px;text-align:center}.stat b{display:block;font-size:1.3rem}
+.spark{display:flex;align-items:flex-end;gap:3px;height:46px;margin:8px 0;direction:ltr}
+.spark i{flex:1;background:#c7d2fe;border-radius:3px 3px 0 0;min-height:2px}
+.tests-res{font-size:.92rem;margin-top:6px}.tests-res div{padding:4px 0;border-top:1px dashed #e5e7eb}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid #c7d2fe;border-top-color:var(--pri);border-radius:50%;animation:sp 1s linear infinite;vertical-align:middle}
+@keyframes sp{to{transform:rotate(360deg)}}
+.center{text-align:center}.big-emoji{font-size:3rem}
+.numrow{display:flex;gap:8px;align-items:center}.numrow input{max-width:220px}.unit{font-weight:500;color:var(--muted)}
+.m{direction:ltr;unicode-bidi:isolate}
+.tri{display:block;margin:10px auto;max-width:240px}
+.study h3{color:var(--pri)}
+.blank{background:#fde68a;color:#0f172a;border-radius:4px;padding:0 4px}
+details{margin:6px 0}summary{cursor:pointer;color:var(--pri)}
+@media (max-width:520px){.stats{grid-template-columns:repeat(2,1fr)}body{font-size:16px}#app{padding:10px 10px 50px}}
+</style>
+</head>
+<body>
+<div id="app"><div class="card center"><span class="spin"></span> טוען...</div></div>
+<script>
+var PYODIDE_URL = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
+var SESSION_LEN = 10, TOPIC_LEN = 8;
+var API_URL = 'https://script.google.com/macros/s/AKfycbytHFD_1S50aFsJ4kvbA0QQlQPOLqcyQbX7AYeLvDOGvWBViuBFOdZ2-IgHRzfgPo5xHw/exec';
+var S = { user: null, code: null, role: null, data: null, subject: null, test: null, hist: {}, sess: null, preview: false };
+
+// ---------- עזרים ----------
+var LS = {
+  get: function (k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+function api(fn) {
+  var args = [].slice.call(arguments, 1);
+  if (!(window.google && google.script && google.script.run)) {
+    return fetch(API_URL, {
+      method: 'POST', credentials: 'omit', redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ fn: fn, args: args })
+    }).then(function (r) {
+      if (!r.ok) throw 'השרת לא זמין כרגע. נסו שוב בעוד רגע.';
+      return r.json();
+    }, function () { throw 'אין חיבור לאינטרנט או לשרת. נסו שוב בעוד רגע.'; }).then(function (j) {
+      if (!j || !j.ok) throw (j && j.error) || 'שגיאה בשרת';
+      return j.data;
+    });
+  }
+  return new Promise(function (res, rej) {
+    var r = google.script.run.withSuccessHandler(res).withFailureHandler(function (e) { rej(e && e.message ? e.message : String(e)); });
+    r[fn].apply(r, args);
+  });
+}
+function $(s) { return document.querySelector(s); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function view(html) { $('#app').innerHTML = html; window.scrollTo(0, 0); }
+var MATH_RUN = /[A-Za-z0-9(][A-Za-z0-9 .,+\-×÷=\/·()]*[A-Za-z0-9)]/g;
+function inline(s) { return esc(s).replace(MATH_RUN, function (m) { return /\d/.test(m) && /[+\-×÷=\/·]/.test(m) ? '<span class="m">' + m + '</span>' : m; }).replace(/\x60([^\x60]+)\x60/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>'); }
+function rich(t) {
+  var parts = String(t || '').split('\x60\x60\x60');
+  return parts.map(function (p, i) {
+    if (i % 2) return '<pre class="code">' + esc(p.replace(/^\n+|\n+$/g, '')) + '</pre>';
+    var out = '', inList = false;
+    p.split('\n').forEach(function (raw) {
+      var l = raw.trim();
+      if (!l) { if (inList) { out += '</ul>'; inList = false; } return; }
+      if (l === '[[triangle]]') { if (inList) { out += '</ul>'; inList = false; } out += TRIANGLE; return; }
+      if (l.indexOf('## ') === 0) { if (inList) { out += '</ul>'; inList = false; } out += '<h3>' + inline(l.slice(3)) + '</h3>'; return; }
+      if (l.indexOf('- ') === 0) { if (!inList) { out += '<ul>'; inList = true; } out += '<li>' + inline(l.slice(2)) + '</li>'; }
+      else { if (inList) { out += '</ul>'; inList = false; } out += '<p>' + inline(l) + '</p>'; }
+    });
+    if (inList) out += '</ul>';
+    return out;
+  }).join('');
+}
+var TRIANGLE = '<svg class="tri" viewBox="0 0 240 200" role="img" aria-label="משולש S מעל V כפול T"><polygon points="120,8 232,192 8,192" fill="#eef2ff" stroke="#4f46e5" stroke-width="4" stroke-linejoin="round"/>' +
+  '<line x1="64" y1="100" x2="176" y2="100" stroke="#4f46e5" stroke-width="4"/><line x1="120" y1="100" x2="120" y2="192" stroke="#4f46e5" stroke-width="4"/>' +
+  '<text x="120" y="82" text-anchor="middle" font-size="46" font-weight="700" fill="#1f2433" font-family="Arial">S</text>' +
+  '<text x="78" y="168" text-anchor="middle" font-size="42" font-weight="700" fill="#1f2433" font-family="Arial">V</text>' +
+  '<text x="162" y="168" text-anchor="middle" font-size="42" font-weight="700" fill="#1f2433" font-family="Arial">T</text>' +
+  '<text x="120" y="150" text-anchor="middle" font-size="26" fill="#6b7280" font-family="Arial">×</text></svg>';
+function codeBlock(src, blanks) {
+  var h = esc(String(src).replace(/\n+$/, ''));
+  if (blanks) h = h.replace(/___/g, '<span class="blank">___</span>');
+  return '<pre class="code">' + h + '</pre>';
+}
+function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function pickW(items, w) { var tot = 0; var ws = items.map(function (x) { var v = Math.max(0, w(x)); tot += v; return v; }); if (!tot) return items[Math.floor(Math.random() * items.length)]; var r = Math.random() * tot; for (var i = 0; i < items.length; i++) { r -= ws[i]; if (r <= 0) return items[i]; } return items[items.length - 1]; }
+function rnd(a) { return a[Math.floor(Math.random() * a.length)]; }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function normOut(s) { return String(s == null ? '' : s).replace(/\r/g, '').split('\n').map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).join('\n').replace(/^\n+|\n+$/g, ''); }
+function normFill(s) { return String(s == null ? '' : s).replace(/\s+/g, '').replace(/[\u2018\u2019\u201C\u201D']/g, '"'); }
+function parseNum(s) {
+  var t = String(s == null ? '' : s).replace(/[\u200e\u200f\s]/g, '').replace(/[\u2212\u2013]/g, '-');
+  var fr = t.match(/^(-?\d+)\/(\d+)$/);
+  if (fr) return Number(fr[2]) ? Number(fr[1]) / Number(fr[2]) : NaN;
+  var m = t.match(/-?\d[\d,]*(?:\.\d+)?|-?\.\d+/);
+  if (!m) return NaN;
+  var x = m[0];
+  if (x.indexOf(',') >= 0) x = /^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(x) ? x.replace(/,/g, '') : x.replace(/,/g, '.');
+  return Number(x);
+}
+function normShort(s) { return String(s == null ? '' : s).toLowerCase().replace(/[\s"'\u2018\u2019\u201C\u201D\u05F3\u05F4.\-–]/g, ''); }
+function fmtNum(x) { return String(Math.round(x * 1e6) / 1e6); }
+function pct(x) { return x == null ? '' : Math.round(x * 100) + '%'; }
+function daysAgo(ts) { if (!ts) return 'עוד לא'; var d = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(ts).setHours(0, 0, 0, 0)) / 86400000); return d <= 0 ? 'היום' : d === 1 ? 'אתמול' : 'לפני ' + d + ' ימים'; }
+var PRAISE = ['כל הכבוד!', 'מעולה!', 'יפה מאוד!', 'בדיוק!', 'מצוין!', 'נכון ומדויק!'];
+var STATUS = { 'new': 'עוד לא תרגלת', weak: 'צריך חיזוק', ok: 'בדרך', strong: 'חזק' };
+
+// ---------- כניסה ----------
+function start() {
+  var saved = LS.get('tp_login', null);
+  if (saved && saved.name && saved.code) { S.user = saved.name; S.code = saved.code; loadAll(); }
+  else showLogin();
+}
+function showLogin(msg) {
+  view('<div class="card center"><span class="spin"></span> טוען...</div>');
+  api('getUserNames').then(function (users) {
+    var sel = null;
+    view('<div class="card"><h1>מתרגלים למבחן 🚀</h1><p class="muted">מי נכנס?</p><div class="names">' +
+      users.map(function (u, i) { return '<button data-i="' + i + '">' + esc(u.name) + '</button>'; }).join('') +
+      '</div><div id="codebox" style="display:none"><p>הקוד שלך:</p><input id="code" type="password" autocomplete="off">' +
+      '<div class="row" style="margin-top:10px"><button id="go">כניסה</button></div></div><div class="err" id="err">' + esc(msg || '') + '</div></div>');
+    document.querySelectorAll('.names button').forEach(function (b) {
+      b.onclick = function () {
+        document.querySelectorAll('.names button').forEach(function (x) { x.classList.remove('on'); });
+        b.classList.add('on'); sel = users[+b.dataset.i].name;
+        $('#codebox').style.display = ''; $('#code').focus();
+      };
+    });
+    function go() {
+      var code = $('#code').value.trim(); if (!sel || !code) return;
+      $('#go').disabled = true; $('#err').textContent = '';
+      api('login', sel, code).then(function () {
+        S.user = sel; S.code = code; LS.set('tp_login', { name: sel, code: code }); loadAll();
+      }).catch(function (e) { $('#go').disabled = false; $('#err').textContent = e; });
+    }
+    setTimeout(function () { var g = $('#go'); if (g) { g.onclick = go; $('#code').onkeydown = function (e) { if (e.key === 'Enter') go(); }; } }, 0);
+  }).catch(function (e) { view('<div class="card"><div class="err">לא הצלחתי להתחבר: ' + esc(e) + '</div><button onclick="showLogin()">לנסות שוב</button></div>'); });
+}
+function logout() { LS.del('tp_login'); S = { user: null, code: null, role: null, data: null, subject: null, test: null, hist: {}, sess: null, preview: false }; showLogin(); }
+
+function loadAll() {
+  view('<div class="card center"><span class="spin"></span> טוען...</div>');
+  api('bootstrap', S.user, S.code).then(function (d) {
+    S.data = d; S.role = d.user.role; S.hist = {};
+    d.history.forEach(function (h) { addHist(h[0], h[1], h[2]); });
+    loadQ().forEach(function (r) { if (r.user === S.user) addHist(r.qid, r.correct ? 1 : 0, r.ts); });
+    Object.keys(S.hist).forEach(function (k) { S.hist[k].sort(function (a, b) { return a.t - b.t; }); });
+    flush();
+    if (S.role === 'parent') { S.preview = true; showParentHome(); }
+    else showMain();
+  }).catch(function (e) {
+    if (/קוד|המשתמש|נקבע/.test(e)) { LS.del('tp_login'); showLogin(e); }
+    else view('<div class="card"><div class="err">' + esc(e) + '</div><button onclick="loadAll()">לנסות שוב</button> <button class="ghost" onclick="logout()">יציאה</button></div>');
+  });
+}
+function addHist(qid, c, t) { (S.hist[qid] || (S.hist[qid] = [])).push({ c: c ? 1 : 0, t: t }); }
+
+// ---------- שמירת תשובות ----------
+function loadQ() { return LS.get('tp_queue', []); }
+function saveQ(q) { LS.set('tp_queue', q); }
+var flushing = false;
+function flush() {
+  if (flushing) return;
+  var q = loadQ().filter(function (r) { return r.user === S.user; });
+  if (!q.length) return;
+  flushing = true;
+  api('logAnswers', S.user, S.code, q).then(function () {
+    var ids = {}; q.forEach(function (r) { ids[r.rid] = 1; });
+    saveQ(loadQ().filter(function (r) { return !ids[r.rid]; }));
+  }).catch(function () {}).then(function () { flushing = false; });
+}
+function logAnswer(q, correct, given, self) {
+  var rec = { rid: uid(), user: S.user, ts: Date.now(), subject: q.subject, test: S.test ? S.test.id : '', topic: q.topic, qid: q.id, type: q.type, correct: !!correct,
+    given: String(given || '').slice(0, 1000), sec: Math.round((Date.now() - S.qStart) / 1000), session: S.sess ? S.sess.id : '', self: !!self };
+  var qq = loadQ(); qq.push(rec); saveQ(qq);
+  addHist(q.id, correct, rec.ts);
+  flush();
+}
+
+// ---------- חישובי שליטה ----------
+function inCtx(topicId) { return !S.test || !S.test.topics || !S.test.topics.length || S.test.topics.indexOf(topicId) >= 0; }
+function testQs() { return S.data.questions.filter(function (q) { return q.subject === S.subject.id && inCtx(q.topic); }); }
+function testTopics() { return S.data.topics.filter(function (t) { return t.subject === S.subject.id && inCtx(t.id); }); }
+function subjectById(id) { return S.data.subjects.filter(function (x) { return x.id === id; })[0] || { id: id, name: id, icon: '' }; }
+function topicStats(topicId) {
+  var qs = testQs().filter(function (q) { return q.topic === topicId; });
+  var att = [], seen = 0;
+  qs.forEach(function (q) { var h = S.hist[q.id] || []; if (h.length) seen++; h.forEach(function (a) { att.push(a); }); });
+  att.sort(function (a, b) { return a.t - b.t; });
+  var last = att.slice(-10);
+  var acc = last.length ? last.filter(function (a) { return a.c; }).length / last.length : null;
+  var st = !att.length ? 'new' : (acc >= 0.8 && att.length >= 5) ? 'strong' : acc >= 0.6 ? 'ok' : 'weak';
+  return { n: att.length, acc: acc, status: st, total: qs.length, seen: seen };
+}
+function readiness() {
+  var ts = testTopics(); if (!ts.length) return 0;
+  // דיוק בנושא, כשנושא עם מעט תשובות נחשב רק בחלקו (5 תשובות ומעלה = מלא)
+  return Math.round(100 * ts.reduce(function (s, t) { var st = topicStats(t.id); return s + (st.acc || 0) * Math.min(1, st.n / 5); }, 0) / ts.length);
+}
+function qScore(q) {
+  var h = S.hist[q.id] || [];
+  var s;
+  if (!h.length) s = 3;
+  else if (!h[h.length - 1].c) s = 2.6;
+  else if (h.length >= 2 && h[h.length - 2].c) s = 0.25;
+  else s = 0.8;
+  var st = topicStats(q.topic);
+  if (st.acc !== null && st.acc < 0.5 && q.diff >= 3) s *= 0.5;
+  if (st.acc !== null && st.acc >= 0.8 && q.diff === 1) s *= 0.6;
+  if (S.sess && S.sess.lastType === 'code' && q.type === 'code') s *= 0.3;
+  return s;
+}
+function pickQuestion() {
+  var ss = S.sess;
+  var pool = testQs().filter(function (q) { return !ss.used[q.id]; });
+  if (ss.mode === 'topic') pool = pool.filter(function (q) { return q.topic === ss.topic; });
+  if (!pool.length) return null;
+  var topicId;
+  if (ss.mode === 'mock') {
+    topicId = ss.order[ss.i % ss.order.length];
+    var tp = pool.filter(function (q) { return q.topic === topicId; });
+    if (tp.length) pool = tp;
+  } else if (ss.mode === 'smart') {
+    var tw = {};
+    testTopics().forEach(function (t) { var st = topicStats(t.id); tw[t.id] = st.n === 0 ? 1.3 : (1 - st.acc) + 0.15; });
+    return pickW(pool, function (q) { return (tw[q.topic] || 0.5) * qScore(q); });
+  }
+  return pickW(pool, qScore);
+}
+
+// ---------- מסכים: תלמיד ----------
+function header(title) {
+  return '<div class="top"><div><b>' + esc(title) + '</b></div><div class="row">' +
+    (S.role === 'parent' ? '<button class="ghost" onclick="showParentHome()">ראשי</button>' : '') +
+    '<button class="ghost" onclick="logout()">יציאה</button></div></div>';
+}
+function daysLeft(t) { if (!t.date) return null; var d = Math.ceil((new Date(t.date + 'T00:00:00').getTime() - Date.now()) / 86400000); return isNaN(d) ? null : d; }
+function upcoming(subjectId) {
+  return S.data.tests.filter(function (t) { var d = daysLeft(t); return d != null && d >= 0 && (!subjectId || t.subject === subjectId); })
+    .sort(function (a, b) { return daysLeft(a) - daysLeft(b); });
+}
+function countdown(t) {
+  var d = daysLeft(t); if (d == null || d < 0) return '';
+  var w = t.type === 'בוחן' ? 'הבוחן' : 'המבחן';
+  return '<div class="chip">' + (d === 0 ? w + ' היום! בהצלחה' : d === 1 ? w + ' מחר' : 'עוד ' + d + ' ימים') + '</div>';
+}
+function icon(sb) { return sb.icon || SUBJ_ICON[sb.name] || '📘'; }
+var SUBJ_ICON = { 'מדעי המחשב': '💻', 'פיזיקה': '🔭', 'מתמטיקה': '➗', 'אנגלית': '🔤', 'מדעים': '🔬', 'היסטוריה': '🏛️', 'תנ"ך': '📜', 'עברית': '✍️', 'גאוגרפיה': '🌍' };
+function testCard(t) {
+  var sb = subjectById(t.subject);
+  return '<button class="big sec" onclick="openTest(\'' + esc(t.id) + '\')"><span><span class="badge ' + (t.type === 'בוחן' ? 'b-ok' : 'b-weak') + '">' + esc(t.type) + '</span> ' +
+    icon(sb) + ' ' + esc(sb.name) + '<span class="muted" style="display:block;font-size:.85rem">' + esc(t.name) + '</span></span>' + countdown(t) + '</button>';
+}
+function mainHtml() {
+  var up = upcoming(null), html = '';
+  html += '<div class="card"><h2>מה בקרוב</h2>' + (up.length ? up.map(testCard).join('') : '<p class="muted">אין כרגע מבחן או בוחן קרוב. אפשר ללמוד ולתרגל בכל מקצוע.</p>') + '</div>';
+  html += '<div class="card"><h2>המקצועות</h2><p class="muted">לימוד ותרגול של כל החומר במקצוע.</p>' +
+    (S.data.subjects.length ? S.data.subjects.map(function (sb) {
+      return '<button class="big sec" onclick="openSubject(\'' + esc(sb.id) + '\')"><span>' + icon(sb) + ' ' + esc(sb.name) + '</span><span>←</span></button>';
+    }).join('') : '<p class="muted">עוד אין מקצועות בשבילך. אבא יוסיף בקרוב.</p>') + '</div>';
+  return html;
+}
+function showMain() { S.test = null; S.subject = null; view(header('היי ' + S.user + ' 👋') + mainHtml()); }
+function showTestPicker() { if (S.role === 'parent') showParentHome(); else showMain(); }
+function openSubject(id) { S.subject = subjectById(id); S.test = null; showHome(); }
+function openTest(id) { var t = S.data.tests.filter(function (x) { return x.id === id; })[0]; if (!t) return showMain(); S.test = t; S.subject = subjectById(t.subject); showHome(); }
+function chooseTest(i) { openTest(S.data.tests[i].id); }
+function showHome() {
+  var t = S.test, sb = S.subject, r = readiness();
+  var topics = testTopics();
+  var hasCode = testQs().some(function (q) { return q.type === 'code'; });
+  var html = header(S.preview ? 'תצוגה כמו של הילדים' : 'היי ' + S.user + ' 👋');
+  if (S.preview) html += '<div class="fb info">התשובות שלך נשמרות, אבל לא נכנסות לדשבורד של הילדים.</div>';
+  html += '<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">' + (t ? '<span class="badge ' + (t.type === 'בוחן' ? 'b-ok' : 'b-weak') + '">' + esc(t.type) + '</span> ' + esc(t.name) : icon(sb) + ' ' + esc(sb.name)) + '</h2>' + (t ? countdown(t) : '') + '</div>' +
+    (t ? '<p class="muted">' + icon(sb) + ' ' + esc(sb.name) + (t.date ? ' · ' + esc(t.date.split('-').reverse().join('.')) : '') + '</p>' : '') +
+    '<p class="muted">' + (t ? 'מוכנות ל' + (t.type === 'בוחן' ? 'בוחן' : 'מבחן') : 'שליטה בחומר') + ': <b>' + r + '%</b></p><div class="bar"><i style="width:' + r + '%"></i></div>' +
+    '<button class="big" onclick="startSession(\'smart\')">🎯 תרגול חכם <span class="muted" style="color:#e0e7ff">' + SESSION_LEN + ' שאלות</span></button>' +
+    '<button class="big sec" onclick="startSession(\'mock\')">📝 מבחן ניסיון <span>' + mockLen() + ' שאלות מכל הנושאים</span></button>' +
+    '<button class="big sec" onclick="showStudy()">📖 חומר לימוד <span>כל הנושאים עם דוגמאות</span></button>' +
+    (hasCode ? '<button class="big sec" onclick="showPlayground()">💻 לכתוב ולהריץ פייתון <span>←</span></button>' : '') +
+    '<button class="ghost" onclick="' + (S.role === 'parent' ? 'showParentHome()' : 'showMain()') + '">→ למסך הראשי</button></div>';
+  if (!t) { var up = upcoming(sb.id); if (up.length) html += '<div class="card"><h2>מבחנים ובחנים קרובים</h2>' + up.map(testCard).join('') + '</div>'; }
+  html += '<div class="card"><h2>' + (t ? 'הנושאים ל' + esc(t.type) : 'הנושאים') + '</h2><p class="muted">לחיצה על נושא פותחת את חומר הלימוד ותרגול רק שלו.</p>';
+  if (!topics.length) html += '<p class="muted">עוד אין נושאים כאן.</p>';
+  topics.forEach(function (tp) {
+    var st = topicStats(tp.id);
+    var w = st.acc == null ? 0 : Math.round(st.acc * 100);
+    html += '<button class="topic" onclick="showTopic(\'' + esc(tp.id) + '\')"><div class="t"><span>' + esc(tp.title) + '</span><span class="badge b-' + st.status + '">' + STATUS[st.status] + (st.acc != null ? ' · ' + w + '%' : '') + '</span></div>' +
+      '<div class="bar"><i class="i-' + st.status + '" style="width:' + Math.max(w, st.n ? 4 : 0) + '%"></i></div><div class="muted" style="margin-top:4px">ניסית ' + st.seen + ' מתוך ' + st.total + ' שאלות</div></button>';
+  });
+  html += '</div>';
+  view(html);
+}
+function showTopic(id) {
+  var tp = testTopics().filter(function (t) { return t.id === id; })[0];
+  view(header(tp.title) + '<div class="card"><h2>' + esc(tp.title) + '</h2>' + rich(tp.expl) +
+    '<div class="row" style="margin-top:14px"><button onclick="startSession(\'topic\',\'' + esc(id) + '\')">לתרגל את הנושא</button><button class="sec" onclick="showHome()">חזרה</button></div></div>');
+}
+
+function showStudy() {
+  var html = header('חומר לימוד') + '<div class="card"><h2>' + esc(S.test ? S.test.name : S.subject.name) + '</h2><p class="muted">כל הנושאים לפי הסדר. אחרי כל נושא אפשר לתרגל אותו.</p>' +
+    testTopics().map(function (t, i) { return '<a href="#st' + i + '" onclick="document.getElementById(\'st' + i + '\').scrollIntoView();return false;" class="chip" style="margin:3px;text-decoration:none">' + (i + 1) + '. ' + esc(t.title) + '</a>'; }).join('') + '</div>';
+  testTopics().forEach(function (tp, i) {
+    html += '<div class="card study" id="st' + i + '"><h2>' + (i + 1) + '. ' + esc(tp.title) + '</h2>' + rich(tp.expl) +
+      '<div class="row" style="margin-top:12px"><button onclick="startSession(\'topic\',\'' + esc(tp.id) + '\')">לתרגל את הנושא</button></div></div>';
+  });
+  html += '<div class="row"><button class="sec" onclick="showHome()">חזרה</button></div>';
+  view(html);
+}
+
+// ---------- תרגול ----------
+function mockLen() { var n = testTopics().length; return Math.min(Math.max(n * 2, 10), 20, testQs().length); }
+function startSession(mode, topic) {
+  var order = shuffle(testTopics().map(function (t) { return t.id; }));
+  var len = mode === 'topic' ? TOPIC_LEN : mode === 'mock' ? mockLen() : SESSION_LEN;
+  S.sess = { id: uid(), mode: mode, topic: topic || null, len: len, i: 0, used: {}, results: [], streak: 0, order: order.concat(shuffle(order)), lastType: null };
+  nextQuestion();
+}
+function nextQuestion() {
+  var ss = S.sess;
+  if (ss.i >= ss.len) return showSummary();
+  var q = pickQuestion();
+  if (!q) return showSummary();
+  ss.used[q.id] = 1; ss.cur = q; ss.answered = false; ss.tries = 0;
+  renderQuestion(q);
+}
+function renderQuestion(q) {
+  var ss = S.sess;
+  var tp = testTopics().filter(function (t) { return t.id === q.topic; })[0] || { title: '' };
+  var html = '<div class="top"><button class="ghost" onclick="endSession()">✕ סיום</button><div class="muted">שאלה ' + (ss.i + 1) + ' מתוך ' + ss.len + '</div><div>' + (ss.streak >= 2 ? '🔥 ' + ss.streak : '') + '</div></div>' +
+    '<div class="progress"><i style="width:' + Math.round(100 * ss.i / ss.len) + '%"></i></div>' +
+    '<div class="card"><span class="chip">' + esc(tp.title) + '</span><div style="margin-top:8px;font-weight:500">' + rich(q.q) + '</div>';
+  var isMc = q.type === 'mc' || (q.type === 'output' && q.options.length);
+  if (q.type !== 'code' && q.code) html += codeBlock(q.code, q.type === 'fill');
+  if (isMc) {
+    html += '<div class="opts">' + shuffle(q.options).map(function (o) {
+      var ltr = /^[\x00-\x7F]+$/.test(o);
+      return '<button class="opt' + (ltr ? ' ltr' : '') + '" data-v="' + esc(o) + '">' + esc(o) + '</button>';
+    }).join('') + '</div>';
+  } else if (q.type === 'output') {
+    html += '<p class="muted">כתבו בדיוק מה יופיע על המסך. אם יש כמה שורות, כל שורה בשורה נפרדת.</p><textarea id="ans" class="ltr" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>';
+  } else if (q.type === 'fill') {
+    html += '<p class="muted">מה צריך לכתוב במקום ___ ?</p><input id="ans" type="text" class="ltr" spellcheck="false" autocapitalize="off" autocomplete="off">';
+  } else if (q.type === 'code') {
+    html += editorHtml(q.code || '', 'ans') + '<div class="muted" id="pystate"></div>';
+  } else if (q.type === 'num') {
+    var unit = q.checks && q.checks.unit ? q.checks.unit : '';
+    html += '<p class="muted">כתבו מספר' + (unit ? '. היחידה כבר כתובה' : '') + '. אפשר עם נקודה עשרונית, למשל 2.5</p><div class="numrow"><input id="ans" type="text" inputmode="decimal" class="ltr" autocomplete="off" spellcheck="false">' + (unit ? '<span class="unit">' + esc(unit) + '</span>' : '') + '</div>';
+  } else if (q.type === 'short') {
+    html += '<p class="muted">כתבו את התשובה במילה אחת או כמה מילים.</p><input id="ans" type="text" autocomplete="off" spellcheck="false">';
+  }
+  if (!isMc) html += '<div class="row" style="margin-top:10px"><button id="check">בדיקה</button>' + (q.type === 'code' ? '<button class="sec" id="runonly">הרצה בלי בדיקה</button>' : '') + '</div>';
+  html += '<div id="fb"></div><div class="row" id="nextrow" style="margin-top:12px;display:none"><button id="next">' + (ss.i + 1 >= ss.len ? 'לסיכום' : 'לשאלה הבאה ←') + '</button></div></div>';
+  view(html);
+  S.qStart = Date.now();
+  $('#next').onclick = function () { ss.i++; nextQuestion(); };
+  if (isMc) {
+    document.querySelectorAll('.opt').forEach(function (b) { b.onclick = function () { answerMc(q, b.dataset.v); }; });
+  } else {
+    $('#check').onclick = function () { check(q); };
+    var a = $('#ans');
+    if (q.type === 'code') {
+      bindEditor('ans');
+      $('#runonly').onclick = function () { runOnly(q); };
+      warmPy();
+    } else {
+      a.onkeydown = function (e) {
+        if (e.key === 'Enter' && (q.type !== 'output' || e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!ss.answered) check(q); else $('#next').click(); }
+      };
+    }
+    a.focus();
+  }
+}
+function praise() { return rnd(PRAISE); }
+function showFb(ok, inner) {
+  $('#fb').innerHTML = '<div class="fb ' + (ok === true ? 'ok' : ok === 'info' ? 'info' : 'bad') + '">' + inner + '</div>';
+  $('#nextrow').style.display = '';
+}
+function afterAnswer(q, ok) {
+  var ss = S.sess;
+  ss.answered = true; ss.lastType = q.type;
+  ss.results.push({ q: q, ok: ok });
+  ss.streak = ok ? ss.streak + 1 : 0;
+  var b = $('#check'); if (b) b.disabled = true;
+  setTimeout(function () { var n = $('#next'); if (n) n.focus(); }, 50);
+}
+function explHtml(q) { return q.expl ? '<div class="ex">' + rich(q.expl) + '</div>' : ''; }
+function answerMc(q, v) {
+  if (S.sess.answered) return;
+  var ok = v === q.answer;
+  document.querySelectorAll('.opt').forEach(function (b) {
+    b.disabled = true;
+    if (b.dataset.v === q.answer) b.classList.add('right'); else if (b.dataset.v === v) b.classList.add('wrong');
+  });
+  logAnswer(q, ok, v);
+  showFb(ok, ok ? '<b>' + praise() + ' 🎉</b>' + explHtml(q) : '<b>לא בדיוק.</b> התשובה הנכונה מסומנת בירוק.' + explHtml(q));
+  afterAnswer(q, ok);
+}
+function check(q) {
+  var ss = S.sess; if (ss.answered && q.type !== 'code') return;
+  var a = $('#ans'); var v = a.value;
+  if (q.type === 'code') return checkCode(q, v);
+  if (!v.trim()) { a.focus(); return; }
+  var ok, extra = '';
+  if (q.type === 'output') {
+    ok = normOut(v) === normOut(q.answer);
+    if (!ok && normOut(v).toLowerCase() === normOut(q.answer).toLowerCase()) extra = '<p>כמעט! שימו לב לאותיות גדולות וקטנות. בפייתון כותבים True ו-False עם אות גדולה.</p>';
+    else if (!ok && normOut(v).replace(/ /g, '') === normOut(q.answer).replace(/ /g, '')) extra = '<p>כמעט! שימו לב לרווחים.</p>';
+    else if (!ok && normOut(v).replace(/["']/g, '') === normOut(q.answer)) extra = '<p>כמעט! המירכאות לא מודפסות על המסך.</p>';
+  } else if (q.type === 'num') {
+    var x = parseNum(v), want = parseNum(q.answer), tol = (q.checks && q.checks.tol) || 0;
+    if (isNaN(x)) { $('#fb').innerHTML = '<div class="fb info">צריך לכתוב מספר, למשל 2500 או 2.5</div>'; a.focus(); return; }
+    ok = Math.abs(x - want) <= Math.max(tol, 1e-9 * Math.abs(want));
+    if (!ok) extra = numHint(q, x, want);
+  } else if (q.type === 'short') {
+    ok = String(q.answer).split('||').some(function (x) { return normShort(x) && normShort(x) === normShort(v); });
+  } else {
+    var alts = String(q.answer).split('||');
+    ok = alts.some(function (x) { return normFill(x) === normFill(v); });
+  }
+  a.disabled = true;
+  logAnswer(q, ok, v);
+  showFb(ok, ok ? '<b>' + praise() + ' 🎉</b>' + explHtml(q) :
+    '<b>לא בדיוק.</b>' + extra + '<p>התשובה הנכונה:</p>' + (q.type === 'output' || q.type === 'fill' ? '<pre class="out">' + esc(String(q.answer).split('||')[0]) + '</pre>' :
+      '<p style="font-size:1.15rem"><b>' + esc(String(q.answer).split('||')[0]) + (q.type === 'num' && q.checks && q.checks.unit ? ' ' + esc(q.checks.unit) : '') + '</b></p>') + explHtml(q));
+  afterAnswer(q, ok);
+}
+
+function numHint(q, x, want) {
+  if (!want || !x) return '';
+  var r = x / want, f = [10, 100, 1000, 60, 3600, 24];
+  for (var i = 0; i < f.length; i++) {
+    if (Math.abs(r - f[i]) < 1e-6 * f[i]) return '<p>כמעט! יצא לכם פי ' + f[i] + ' יותר מהתשובה. בדקו את היחידות: מיחידה קטנה לגדולה מחלקים, והמספר קטן.</p>';
+    if (Math.abs(r * f[i] - 1) < 1e-6) return '<p>כמעט! יצא לכם פי ' + f[i] + ' פחות מהתשובה. בדקו את היחידות: מיחידה גדולה לקטנה כופלים, והמספר גדל.</p>';
+  }
+  var unit = (q.checks && q.checks.unit) || '';
+  if (/שע/.test(unit) && Math.floor(x) === Math.floor(want) && Math.abs((x % 1) * 100 - (want % 1) * 60) < 0.01) return '<p>כמעט! בשעות כותבים בעשרוני: חצי שעה היא 0.5 ולא 0.30, ורבע שעה היא 0.25.</p>';
+  return '';
+}
+
+// ---------- עורך קוד ----------
+var TOOLS = [['⇥', '    ', 0], [':', ':', 0], ['""', '""', 1], ['()', '()', 1], ['=', ' = ', 0], ['==', ' == ', 0], ['print()', 'print()', 1], ['input()', 'input()', 1], ['int()', 'int()', 1], ['str()', 'str()', 1], ['if', 'if ', 0], ['else:', 'else:', 0]];
+function editorHtml(code, id) {
+  return '<div class="editor"><div class="tools">' + TOOLS.map(function (t, i) { return '<button type="button" data-t="' + i + '" data-ed="' + id + '">' + esc(t[0]) + '</button>'; }).join('') + '</div>' +
+    '<textarea id="' + id + '" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off">' + esc(code) + '</textarea></div>';
+}
+function insertText(ta, text, back) {
+  var s = ta.selectionStart, e = ta.selectionEnd;
+  ta.value = ta.value.slice(0, s) + text + ta.value.slice(e);
+  var p = s + text.length - (back || 0);
+  ta.selectionStart = ta.selectionEnd = p; ta.focus();
+}
+function bindEditor(id) {
+  var ta = document.getElementById(id);
+  document.querySelectorAll('.tools button[data-ed="' + id + '"]').forEach(function (b) {
+    b.onmousedown = function (e) { e.preventDefault(); };
+    b.onclick = function () { var t = TOOLS[+b.dataset.t]; insertText(ta, t[1], t[2]); };
+  });
+  ta.onkeydown = function (e) {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      if (e.shiftKey) {
+        var s = ta.selectionStart, ls = ta.value.lastIndexOf('\n', s - 1) + 1, m = ta.value.slice(ls).match(/^ {1,4}/);
+        if (m) { ta.value = ta.value.slice(0, ls) + ta.value.slice(ls + m[0].length); ta.selectionStart = ta.selectionEnd = Math.max(ls, s - m[0].length); }
+      } else insertText(ta, '    ', 0);
+    } else if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      var pos = ta.selectionStart, lineStart = ta.value.lastIndexOf('\n', pos - 1) + 1, line = ta.value.slice(lineStart, pos);
+      var ind = line.match(/^ */)[0];
+      if (/:\s*$/.test(line)) ind += '    ';
+      insertText(ta, '\n' + ind, 0);
+    } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault(); var c = $('#check'); if (c && !c.disabled) c.click(); else { var r = $('#run'); if (r) r.click(); }
+    }
+  };
+  // מירכאות חכמות במקלדות טלפון
+  ta.oninput = function () { if (/[\u2018\u2019\u201C\u201D\u05F3\u05F4]/.test(ta.value)) { var p = ta.selectionStart; ta.value = ta.value.replace(/[\u201C\u201D\u05F4]/g, '"').replace(/[\u2018\u2019\u05F3]/g, "'"); ta.selectionStart = ta.selectionEnd = p; } };
+}
+
+// ---------- פייתון בדפדפן (Skulpt) ----------
+var SKULPT_URL = 'https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/';
+var pyPromise = null, pyReady = false;
+function loadScript(src) {
+  return new Promise(function (res, rej) {
+    var s = document.createElement('script');
+    s.src = src; s.onload = function () { res(); }; s.onerror = function () { rej(new Error('load ' + src)); };
+    document.head.appendChild(s);
+  });
+}
+function loadPy() {
+  if (pyPromise) return pyPromise;
+  pyPromise = loadScript(SKULPT_URL + 'skulpt.min.js').then(function () { return loadScript(SKULPT_URL + 'skulpt-stdlib.js'); }).then(function () { pyReady = true; });
+  pyPromise.catch(function () { pyPromise = null; });
+  return pyPromise;
+}
+function warmPy() {
+  var el = $('#pystate');
+  if (pyReady) return;
+  if (el) el.innerHTML = '<span class="spin"></span> טוען את פייתון (רק בפעם הראשונה)...';
+  loadPy().then(function () { var e = $('#pystate'); if (e) e.textContent = ''; }).catch(function () { var e = $('#pystate'); if (e) e.textContent = ''; });
+}
+// מריץ קוד ומחזיר Promise עם {out, err, etype, line}
+function runPy(src, inputs, echo) {
+  var out = '', i = 0;
+  inputs = inputs || [];
+  Sk.configure({
+    output: function (t) { out += t; },
+    read: function (f) { if (Sk.builtinFiles && Sk.builtinFiles.files[f] !== undefined) return Sk.builtinFiles.files[f]; throw 'File not found: ' + f; },
+    inputfun: function (p) {
+      if (i >= inputs.length) throw new Error('NO_MORE_INPUT');
+      var v = String(inputs[i++]);
+      if (echo) out += String(p || '') + v + '\n';
+      return v;
+    },
+    inputfunTakesPrompt: true,
+    __future__: Sk.python3,
+    execLimit: 4000
+  });
+  return Sk.misceval.asyncToPromise(function () { return Sk.importMainWithBody('<stdin>', false, src, true); }).then(function () {
+    return { out: out, err: null, etype: null, line: null };
+  }, function (e) {
+    var msg = String(e), et = (e && e.tp$name) || '';
+    var line = e && e.traceback && e.traceback[0] ? e.traceback[0].lineno : null;
+    if (/NO_MORE_INPUT/.test(msg)) { et = 'EOFError'; msg = 'no more input'; }
+    else if (et === 'TimeLimitError') { et = 'Timeout'; msg = 'too long'; }
+    else msg = msg.replace(/ on line \d+\s*$/, '').replace(/^\w+: /, '');
+    return { out: out, err: msg || et, etype: et || 'Error', line: line };
+  });
+}
+function errHint(r) {
+  var t = r.etype, m = r.err || '';
+  if (t === 'NameError') return 'פייתון לא מכיר את השם הזה. אולי שכחתם מירכאות סביב טקסט, או שיש שגיאת כתיב בשם של משתנה?';
+  if (t === 'TypeError' && /str|concatenate/.test(m)) return 'ניסיתם לחבר טקסט (מחרוזת) עם מספר. השתמשו ב-str() או ב-int() כדי ששניהם יהיו מאותו סוג.';
+  if (t === 'TypeError') return 'פעולה על סוגים לא מתאימים. בדקו אם יש כאן מחרוזת במקום מספר.';
+  if (t === 'ValueError') return 'int() קיבל טקסט שהוא לא מספר שלם.';
+  if (t === 'IndentationError' || t === 'TabError') return 'בעיית הזחה: השורות שבתוך if או else מתחילות ב-4 רווחים, ושאר השורות בלי רווחים בהתחלה.';
+  if (t === 'SyntaxError') return 'שגיאת כתיב בקוד. בדקו: נקודתיים בסוף if, elif ו-else, הזחה של השורות שבתוך התנאי, סוגריים ומירכאות סגורים, ו-== בהשוואה.';
+  if (t === 'EOFError') return 'התוכנית ביקשה יותר קלט ממה שהיה. בדקו כמה פעמים כתבתם input().';
+  if (t === 'ZeroDivisionError') return 'אי אפשר לחלק ב-0.';
+  if (t === 'Timeout') return 'התוכנית רצה יותר מדי זמן.';
+  return '';
+}
+function errHtml(r) {
+  return '<div><b>שגיאה' + (r.line ? ' בשורה ' + r.line : '') + ':</b> <span class="ltr">' + esc(r.etype + ': ' + r.err) + '</span></div><p>' + esc(errHint(r)) + '</p>';
+}
+function showOut(s) { return '<pre class="out">' + (normOut(s) ? esc(s.replace(/\n$/, '')) : '<span class="muted">(לא הודפס כלום)</span>') + '</pre>'; }
+var PY_FAIL = 'לא הצלחתי לטעון את פייתון בדפדפן. בדקו את החיבור לאינטרנט.';
+
+function runOnly(q) {
+  var src = $('#ans').value;
+  var ins = (q.checks && q.checks.tests && q.checks.tests[0]) ? q.checks.tests[0]['in'] : [];
+  $('#fb').innerHTML = '<div class="fb info"><span class="spin"></span> מריץ...</div>';
+  loadPy().then(function () { return runPy(src, ins, true); }).then(function (r) {
+    $('#fb').innerHTML = '<div class="fb info">' + (ins.length ? '<div class="muted">הרצה עם הקלט: ' + esc(ins.join(', ')) + '</div>' : '') + showOut(r.out) + (r.err ? errHtml(r) : '') + '</div>';
+  }).catch(function () { $('#fb').innerHTML = '<div class="fb bad">' + PY_FAIL + '</div>'; });
+}
+function runTests(src, tests) {
+  var res = [];
+  return tests.reduce(function (p, t) {
+    return p.then(function () { return runPy(src, t['in']).then(function (r) { r.pass = !r.err && normOut(r.out) === normOut(t.out); r.t = t; res.push(r); }); });
+  }, Promise.resolve()).then(function () { return res; });
+}
+function checkCode(q, src) {
+  var ss = S.sess;
+  if (!src.trim() || src.trim() === String(q.code || '').trim()) { $('#ans').focus(); return; }
+  var ch = q.checks || { tests: [{ 'in': [], out: '' }], require: [] };
+  $('#check').disabled = true;
+  $('#fb').innerHTML = '<div class="fb info"><span class="spin"></span> בודק...</div>';
+  loadPy().then(function () {
+    return runTests(src, ch.tests).then(function (res) {
+      var missing = (ch.require || []).filter(function (tok) { return src.indexOf(tok) < 0; });
+      var ok = !missing.length && res.every(function (r) { return r.pass; });
+      var first = !ss.answered;
+      ss.tries++;
+      if (first) { logAnswer(q, ok, src); afterAnswer(q, ok); }
+      if (ok) {
+        showFb(true, '<b>' + (first ? praise() : 'עכשיו זה עובד! 💪') + ' 🎉</b> הקוד עבר את כל הבדיקות.' + solHtml(q, true));
+        $('#ans').readOnly = true;
+        return;
+      }
+      var h = '<b>' + (res.every(function (r) { return r.pass; }) ? 'הקוד עובד, אבל חסר משהו.' : 'עוד לא.') + '</b>';
+      if (missing.length) h += '<p>השאלה מבקשת להשתמש ב: <span class="ltr">' + esc(missing.join('  ')) + '</span></p>';
+      var bad = res.filter(function (r) { return !r.pass; })[0];
+      if (bad) {
+        if (bad.t['in'].length) h += '<div class="muted">בבדיקה עם הקלט: <span class="ltr">' + esc(bad.t['in'].join(', ')) + '</span></div>';
+        if (bad.err) h += errHtml(bad) + (normOut(bad.out) ? '<div>הודפס לפני השגיאה:</div>' + showOut(bad.out) : '');
+        else h += '<div>היה צריך להיות מודפס:</div>' + showOut(bad.t.out) + '<div>הקוד שלך הדפיס:</div>' + showOut(bad.out);
+      }
+      h += '<div class="row" style="margin-top:8px"><button class="sec" id="retry">לתקן ולנסות שוב</button><button class="ghost" id="showsol">להציג פתרון</button></div><div id="sol"></div>';
+      showFb(false, h);
+      $('#retry').onclick = function () { $('#check').disabled = false; $('#ans').focus(); };
+      $('#showsol').onclick = function () { $('#sol').innerHTML = solHtml(q, false); };
+    });
+  }, function () {
+    // אין פייתון בדפדפן: בדיקה עצמית
+    showFb('info', '<b>לא הצלחתי לטעון את פייתון בדפדפן,</b> אז נבדוק לבד. השוו לפתרון לדוגמה:' + codeBlock(q.answer) +
+      '<div class="row"><button id="selfok">הקוד שלי עושה את זה</button><button class="sec" id="selfbad">לא, טעיתי</button></div>');
+    $('#nextrow').style.display = 'none';
+    function self(ok) { logAnswer(q, ok, src, true); afterAnswer(q, ok); $('#nextrow').style.display = ''; $('#selfok').disabled = $('#selfbad').disabled = true; }
+    $('#selfok').onclick = function () { self(true); };
+    $('#selfbad').onclick = function () { self(false); };
+  });
+}
+function solHtml(q, after) {
+  var ex = q.expl && q.expl.indexOf('\n') < 0 && q.expl.trim() !== String(q.answer).trim() ? rich(q.expl) : '';
+  return '<div class="ex"><div>' + (after ? 'פתרון לדוגמה (יש כמה דרכים נכונות):' : 'פתרון לדוגמה:') + '</div>' + codeBlock(q.answer) + ex + '</div>';
+}
+
+// ---------- סיכום ----------
+function endSession() {
+  if (S.sess && S.sess.results.length) showSummary(); else showHome();
+}
+function showSummary() {
+  var ss = S.sess, n = ss.results.length, c = ss.results.filter(function (r) { return r.ok; }).length;
+  var p = n ? c / n : 0;
+  var emoji = p >= 0.9 ? '🏆' : p >= 0.7 ? '🌟' : p >= 0.5 ? '💪' : '📚';
+  var msg = p >= 0.9 ? 'מצוין! נראה שהחומר יושב טוב.' : p >= 0.7 ? 'יפה מאוד! עוד קצת תרגול וזה סגור.' : p >= 0.5 ? 'בכיוון הנכון. כדאי לחזור על הנושאים שסומנו.' : 'זה בדיוק הזמן לתרגל. כל טעות עכשיו היא נקודה במבחן.';
+  var byT = {};
+  ss.results.forEach(function (r) { var b = byT[r.q.topic] || (byT[r.q.topic] = { n: 0, c: 0 }); b.n++; if (r.ok) b.c++; });
+  var html = '<div class="card center"><div class="big-emoji">' + emoji + '</div><h1>' + c + ' מתוך ' + n + '</h1><p>' + msg + '</p></div><div class="card"><h2>לפי נושא</h2>';
+  testTopics().forEach(function (t) {
+    var b = byT[t.id]; if (!b) return;
+    html += '<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>' + esc(t.title) + '</span><span class="badge ' + (b.c === b.n ? 'b-strong' : b.c / b.n >= 0.5 ? 'b-ok' : 'b-weak') + '">' + b.c + '/' + b.n + '</span></div>';
+  });
+  html += '<div class="row" style="margin-top:14px"><button onclick="startSession(\'' + ss.mode + '\'' + (ss.topic ? ',\'' + esc(ss.topic) + '\'' : '') + ')">עוד סבב</button><button class="sec" onclick="showHome()">למסך הראשי</button></div></div>';
+  S.sess = null;
+  view(html);
+}
+
+// ---------- מגרש משחקים ----------
+function showPlayground() {
+  view(header('לכתוב ולהריץ פייתון') + '<div class="card"><p class="muted">כאן אפשר לנסות כל קוד. Ctrl+Enter מריץ.</p>' +
+    editorHtml('name = input("What is your name? ")\nprint("Hello", name)\n', 'pg') +
+    '<p class="muted" style="margin-bottom:2px">קלט לתוכנית: כל שורה היא תשובה אחת ל-input()</p><textarea id="pgin" class="ltr" rows="2" spellcheck="false">Hili</textarea>' +
+    '<div class="row" style="margin-top:10px"><button id="run">▶ הרצה</button><button class="sec" onclick="showHome()">חזרה</button></div><div id="pystate" class="muted"></div><div id="pgout"></div></div>');
+  bindEditor('pg');
+  warmPy();
+  $('#run').onclick = function () {
+    $('#pgout').innerHTML = '<span class="spin"></span>';
+    var ins = $('#pgin').value.split('\n').filter(function (l, i, a) { return l !== '' || i < a.length - 1; });
+    loadPy().then(function () { return runPy($('#pg').value, ins, true); }).then(function (r) {
+      $('#pgout').innerHTML = showOut(r.out) + (r.err ? '<div class="fb bad">' + errHtml(r) + '</div>' : '');
+    }).catch(function () { $('#pgout').innerHTML = '<div class="fb bad">' + PY_FAIL + '</div>'; });
+  };
+}
+
+// ---------- הורה ----------
+function showParentHome() {
+  S.test = null; S.subject = null;
+  view(header('שלום ' + S.user) + '<div class="card"><button class="big" onclick="showDashboard()">📊 הדשבורד: במה הילדים חזקים ובמה חלשים <span>←</span></button>' +
+    '<p class="muted">למטה אפשר לנסות את התרגול בעצמך.</p></div>' + mainHtml());
+}
+function showDashboard() {
+  view(header('דשבורד') + '<div class="card center"><span class="spin"></span> מחשב...</div>');
+  api('getDashboard', S.user, S.code).then(renderDashboard).catch(function (e) { view(header('דשבורד') + '<div class="card err">' + esc(e) + '</div>'); });
+}
+function topicTitle(id) { var t = S.data.topics.filter(function (x) { return x.id === id; })[0]; return t ? t.title : id; }
+function renderDashboard(d) {
+  var html = header('דשבורד') + '<div class="row" style="justify-content:space-between"><span class="muted">מעודכן לרגע זה</span><button class="sec" onclick="showDashboard()">רענון</button></div>';
+  d.kids.forEach(function (k) {
+    html += '<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">' + esc(k.name) + '</h2><span class="muted">תרגול אחרון: ' + daysAgo(k.last) + '</span></div>';
+    if (!k.answers) { html += '<p class="muted">' + (k.subjects.length ? 'עוד אין תרגול.' : 'עוד אין מקצוע משויך. מוסיפים בגיליון, בלשונית משתמשים.') + '</p></div>'; return; }
+    html += '<div class="stats"><div class="stat"><b>' + k.answers + '</b>תשובות</div><div class="stat"><b>' + pct(k.acc) + '</b>נכונות</div><div class="stat"><b>' + k.minutes + '</b>דקות תרגול</div><div class="stat"><b>' + k.days + '</b>ימי תרגול</div></div>';
+    var mx = Math.max.apply(null, k.activity.map(function (a) { return a.n; }).concat([1]));
+    html += '<div class="muted">פעילות ב-14 הימים האחרונים</div><div class="spark">' + k.activity.map(function (a) { return '<i title="' + esc(a.day + ': ' + a.n) + '" style="height:' + Math.round(100 * a.n / mx) + '%"></i>'; }).join('') + '</div>';
+    k.subjects.forEach(function (t) {
+      html += '<h3>' + icon(t) + ' ' + esc(t.name) + '</h3>';
+      t.upcoming.forEach(function (u) { html += '<div class="row" style="justify-content:space-between;margin:4px 0"><span><span class="badge ' + (u.type === 'בוחן' ? 'b-ok' : 'b-weak') + '">' + esc(u.type) + '</span> ' + esc(u.name) + ' <span class="chip">' + (u.daysLeft === 0 ? 'היום' : u.daysLeft === 1 ? 'מחר' : 'עוד ' + u.daysLeft + ' ימים') + '</span></span><b>' + u.readiness + '%</b></div>'; });
+      html += '<p>שליטה בכל החומר: <b>' + t.readiness + '%</b></p><div class="bar"><i style="width:' + t.readiness + '%"></i></div>';
+      t.topics.forEach(function (tp) {
+        var w = tp.acc == null ? 0 : Math.round(tp.acc * 100);
+        html += '<div style="margin:10px 0"><div class="row" style="justify-content:space-between"><span>' + esc(tp.title) + '</span><span class="badge b-' + tp.status + '">' + STATUS[tp.status].replace('תרגלת', 'תורגל') + (tp.acc != null ? ' · ' + w + '%' : '') + '</span></div>' +
+          '<div class="bar"><i class="i-' + tp.status + '" style="width:' + Math.max(w, tp.attempts ? 4 : 0) + '%"></i></div><div class="muted">' + tp.attempts + ' תשובות, ' + tp.seen + ' מתוך ' + tp.qCount + ' שאלות</div></div>';
+      });
+      if (t.weak.length || t.concepts.length) {
+        html += '<div class="fb info"><b>כדאי לחזק לפני המבחן</b><ul>' +
+          t.weak.map(function (w) { return '<li>' + esc(w.title) + (w.status === 'new' ? ': עוד לא תורגל' : ': ' + pct(w.acc) + ' נכונות בתשובות האחרונות') + '</li>'; }).join('') +
+          t.concepts.map(function (c) { return '<li>טעויות חוזרות ב: ' + esc(c.concept) + ' (' + c.wrong + ' טעויות מתוך ' + c.n + ')</li>'; }).join('') + '</ul></div>';
+      } else html += '<div class="fb ok">אין כרגע נושא חלש. 👏</div>';
+      if (t.repeated.length) {
+        html += '<details><summary>טעויות שחוזרות (' + t.repeated.length + ')</summary>' + t.repeated.map(mistakeHtml).join('') + '</details>';
+      }
+      if (t.recentWrong.length) {
+        html += '<details><summary>טעויות אחרונות</summary>' + t.recentWrong.map(mistakeHtml).join('') + '</details>';
+      }
+    });
+    html += '</div>';
+  });
+  view(html);
+}
+function mistakeHtml(m) {
+  return '<div class="card" style="border:1px solid var(--line)"><span class="chip">' + esc(topicTitle(m.topic)) + '</span>' + (m.wrong ? ' <span class="muted">טעויות: ' + m.wrong + '</span>' : '') +
+    '<div>' + rich(m.q) + '</div>' + (m.code ? codeBlock(m.code) : '') +
+    '<div class="muted">מה נכתב:</div><pre class="out">' + esc(m.given) + '</pre><div class="muted">התשובה הנכונה:</div><pre class="out">' + esc(String(m.answer).split('||')[0]) + '</pre>' + (m.expl && m.expl.indexOf('\n') < 0 ? '<div class="muted">' + inline(m.expl) + '</div>' : '') + '</div>';
+}
+
+window.addEventListener('online', flush);
+start();
+</script>
+</body>
+</html>
