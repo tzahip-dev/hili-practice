@@ -59,6 +59,8 @@ pre.out{font-family:Consolas,Menlo,'Courier New',monospace;background:#f1f5f9;bo
 .tools{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;direction:ltr}
 .tools button{background:#e2e8f0;color:#0f172a;padding:6px 10px;font-family:Consolas,Menlo,monospace;font-size:.95rem;border-radius:8px}
 .progress{height:6px;background:#e5e7eb;border-radius:6px;overflow:hidden}.progress>i{display:block;height:100%;background:var(--pri)}
+.task{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.task .ti{font-size:1.6rem;width:36px;text-align:center}.task .tb{flex:1;min-width:0}.task.done .tb b{text-decoration:line-through;color:var(--muted,#6b7280)}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:10px}.bdg{text-align:center;border:1px solid var(--line);border-radius:12px;padding:8px 4px;font-size:.85rem}.bdg .be{font-size:1.8rem}.bdg.off{opacity:.45;filter:grayscale(1)}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
 .stat{background:#f8fafc;border-radius:12px;padding:10px;text-align:center}.stat b{display:block;font-size:1.3rem}
 .spark{display:flex;align-items:flex-end;gap:3px;height:46px;margin:8px 0;direction:ltr}
@@ -202,9 +204,16 @@ function logout() { LS.del('tp_login'); S = { user: null, code: null, role: null
 function loadAll() {
   view('<div class="card center"><span class="spin"></span> טוען...</div>');
   api('bootstrap', S.user, S.code).then(function (d) {
-    S.data = d; S.role = d.user.role; S.hist = {};
-    d.history.forEach(function (h) { addHist(h[0], h[1], h[2]); });
-    loadQ().forEach(function (r) { if (r.user === S.user) addHist(r.qid, r.correct ? 1 : 0, r.ts); });
+    S.data = d; S.role = d.user.role; S.hist = {}; S.rows = []; S.plan = null;
+    d.history.forEach(function (h) {
+      S.rows.push({ ts: h[2], correct: !!h[1], session: h[3] || '', sec: h[4] || 0, type: h[5] || '' });
+      if (h[5] !== 'study') addHist(h[0], h[1], h[2]);
+    });
+    loadQ().forEach(function (r) {
+      if (r.user !== S.user) return;
+      S.rows.push({ ts: r.ts, correct: !!r.correct, session: r.session || '', sec: r.sec || 0, type: r.type || '' });
+      if (r.type !== 'study') addHist(r.qid, r.correct ? 1 : 0, r.ts);
+    });
     Object.keys(S.hist).forEach(function (k) { S.hist[k].sort(function (a, b) { return a.t - b.t; }); });
     flush();
     if (S.role === 'parent') { S.preview = true; showParentHome(); }
@@ -235,6 +244,7 @@ function logAnswer(q, correct, given, self) {
     given: String(given || '').slice(0, 1000), sec: Math.round((Date.now() - S.qStart) / 1000), session: S.sess ? S.sess.id : '', self: !!self };
   var qq = loadQ(); qq.push(rec); saveQ(qq);
   addHist(q.id, correct, rec.ts);
+  if (S.rows) S.rows.push({ ts: rec.ts, correct: !!correct, session: rec.session, sec: rec.sec, type: rec.type });
   flush();
 }
 
@@ -273,7 +283,7 @@ function qScore(q) {
 }
 function pickQuestion() {
   var ss = S.sess;
-  var pool = testQs().filter(function (q) { return !ss.used[q.id]; });
+  var pool = (ss.mode === 'fix' ? S.data.questions.filter(function (q) { return ss.qids.indexOf(q.id) >= 0; }) : testQs()).filter(function (q) { return !ss.used[q.id]; });
   if (ss.mode === 'topic') pool = pool.filter(function (q) { return q.topic === ss.topic; });
   if (!pool.length) return null;
   var topicId;
@@ -287,6 +297,200 @@ function pickQuestion() {
     return pickW(pool, function (q) { return (tw[q.topic] || 0.5) * qScore(q); });
   }
   return pickW(pool, qScore);
+}
+
+// ---------- תוכנית יומית: חישוב משותף לאתר ולשרת ----------
+// תג סשן של משימה: P~יום~משימה~מספר שאלות~אחוז נדרש~מספר משימות ביום~מזהה
+var PLAN_TIME_MIN = 60;
+function planAddDays_(key, n) { return new Date(new Date(key + 'T12:00:00Z').getTime() + n * 86400000).toISOString().slice(0, 10); }
+function planStats_(rows, dayOf) {
+  var days = {}, sessions = {}, order = [];
+  function day(k) { return days[k] || (days[k] = { day: k, minutes: 0, answers: 0, correct: 0, total: 0, done: {}, items: {} }); }
+  rows.forEach(function (r) {
+    var d = day(dayOf(r.ts));
+    d.minutes += Math.min(Number(r.sec) || 0, r.type === 'study' ? 900 : 300) / 60;
+    if (r.type !== 'study') { d.answers++; if (r.correct) d.correct++; }
+    var sid = String(r.session || ''), p = sid.split('~');
+    if (p[0] !== 'P' || p.length < 7) return;
+    var s = sessions[sid];
+    if (!s) { s = sessions[sid] = { day: p[1], key: p[2], need: Number(p[3]) || 1, acc: Number(p[4]) || 0, total: Number(p[5]) || 0, n: 0, c: 0, ts: r.ts }; order.push(sid); }
+    if (r.type === 'study') return;
+    s.n++; if (r.correct) s.c++;
+  });
+  order.forEach(function (sid) {
+    var s = sessions[sid], d = day(s.day);
+    d.total = Math.max(d.total, s.total);
+    var it = d.items[s.key] || (d.items[s.key] = { tries: 0, last: null, best: 0 });
+    it.tries++;
+    it.last = { n: s.n, c: s.c, need: s.need, acc: s.acc };
+    if (s.n) it.best = Math.max(it.best, Math.round(100 * s.c / s.n));
+    if (s.n >= s.need && s.c * 100 >= s.acc * s.n) d.done[s.key] = 1;
+  });
+  var keys = Object.keys(days).sort(), points = 0, trophies = 0, bestStreak = 0, run = 0, prev = null;
+  keys.forEach(function (k) {
+    var d = days[k];
+    d.minutes = Math.round(d.minutes);
+    if (d.total && d.minutes >= PLAN_TIME_MIN) d.done.time = 1;
+    d.doneCount = Object.keys(d.done).length;
+    d.trophy = d.total > 0 && d.doneCount >= d.total;
+    points += d.correct * 10 + d.doneCount * 50 + (d.trophy ? 150 : 0);
+    if (d.trophy) { trophies++; run = (prev && planAddDays_(prev, 1) === k) ? run + 1 : 1; prev = k; bestStreak = Math.max(bestStreak, run); }
+  });
+  return { days: days, points: points, trophies: trophies, bestStreak: bestStreak };
+}
+function planStreak_(st, todayKey) {
+  var k = st.days[todayKey] && st.days[todayKey].trophy ? todayKey : planAddDays_(todayKey, -1), n = 0;
+  while (st.days[k] && st.days[k].trophy) { n++; k = planAddDays_(k, -1); }
+  return n;
+}
+
+// ---------- תוכנית יומית: באתר ----------
+function pad2(n) { return (n < 10 ? '0' : '') + n; }
+function dayKey(ts) { var d = new Date(ts); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+function todayKey() { return dayKey(Date.now()); }
+function dayStart() { var d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); }
+function myStats() { return planStats_(S.rows, dayKey); }
+function ctxTopics(ctx) { return S.data.topics.filter(function (t) { return t.subject === ctx.subject && (!ctx.topics || !ctx.topics.length || ctx.topics.indexOf(t.id) >= 0); }); }
+function ctxQs(ctx) { var ids = {}; ctxTopics(ctx).forEach(function (t) { ids[t.id] = 1; }); return S.data.questions.filter(function (q) { return q.subject === ctx.subject && ids[q.topic]; }); }
+function topicAt(subject, topicId, cut) {
+  var att = [];
+  S.data.questions.forEach(function (q) { if (q.subject === subject && q.topic === topicId) (S.hist[q.id] || []).forEach(function (a) { if (a.t < cut) att.push(a); }); });
+  att.sort(function (a, b) { return a.t - b.t; });
+  var last = att.slice(-10);
+  return { n: att.length, acc: last.length ? last.filter(function (a) { return a.c; }).length / last.length : null };
+}
+function rankTopics(ctx, cut) {
+  return ctxTopics(ctx).map(function (t, i) { var s = topicAt(ctx.subject, t.id, cut); return { t: t, i: i, s: s, score: s.n === 0 ? -1 : s.acc * Math.min(1, s.n / 5) }; })
+    .sort(function (a, b) { return a.score - b.score || a.i - b.i; });
+}
+function testCtx(t) { return { subject: t.subject, topics: t.topics || [], test: t }; }
+function buildPlan() {
+  if (S.plan && S.plan.day === todayKey()) return S.plan;
+  var cut = dayStart(), key = todayKey(), dayIdx = Math.round(cut / 86400000);
+  var up = upcoming(null).filter(function (t) { return daysLeft(t) <= 14; });
+  var A, B;
+  if (up.length) { A = testCtx(up[0]); if (up[1]) B = testCtx(up[1]); }
+  else if (S.data.subjects.length) {
+    var subs = S.data.subjects;
+    A = { subject: subs[dayIdx % subs.length].id, topics: [] };
+    if (subs.length > 1) B = { subject: subs[(dayIdx + 1) % subs.length].id, topics: [] };
+  }
+  var items = [];
+  if (A && ctxQs(A).length) {
+    var nameA = A.test ? A.test.name : subjectById(A.subject).name;
+    var rk = rankTopics(A, cut);
+    var t1 = rk[0], t2 = rk[1];
+    var cnt = function (tid) { return ctxQs(A).filter(function (q) { return q.topic === tid; }).length; };
+    if (t1) items.push({ key: 'study', icon: '📖', title: 'ללמוד נושא ולעבור בדיקה', desc: 'לקרוא את החומר על "' + t1.t.title + '" ואז שאלות רק עליו', ctx: A, mode: 'topic', topic: t1.t.id, len: Math.min(8, cnt(t1.t.id)), acc: 75 });
+    items.push({ key: 'smartA', icon: '🎯', title: 'תרגול חכם: ' + nameA, desc: 'שאלות מכל הנושאים, יותר מהחלשים', ctx: A, mode: 'smart', len: Math.min(15, ctxQs(A).length), acc: 75 });
+    if (t2) items.push({ key: 'drill', icon: '💪', title: 'לחזק נושא חלש', desc: '"' + t2.t.title + '"', ctx: A, mode: 'topic', topic: t2.t.id, len: Math.min(10, cnt(t2.t.id)), acc: 80 });
+    if (A.test && (daysLeft(A.test) <= 2 || dayIdx % 2 === 0)) {
+      var keepT = S.test, keepS = S.subject;
+      S.test = A.test; S.subject = subjectById(A.subject);
+      items.push({ key: 'mock', icon: '📝', title: 'מבחן ניסיון: ' + nameA, desc: 'כמו במבחן האמיתי, מכל הנושאים', ctx: A, mode: 'mock', len: mockLen(), acc: 75 });
+      S.test = keepT; S.subject = keepS;
+    }
+  }
+  if (B && ctxQs(B).length) {
+    var nameB = B.test ? B.test.name : subjectById(B.subject).name;
+    items.push({ key: 'smartB', icon: '🎯', title: 'תרגול חכם: ' + nameB, desc: 'כדי שגם זה יהיה מוכן בזמן', ctx: B, mode: 'smart', len: Math.min(10, ctxQs(B).length), acc: 70 });
+  }
+  var subjOk = {}; [A, B].forEach(function (c) { if (c) subjOk[c.subject] = c; });
+  var wrong = S.data.questions.filter(function (q) { var h = (S.hist[q.id] || []).filter(function (a) { return a.t < cut; }); return subjOk[q.subject] && h.length && !h[h.length - 1].c; });
+  if (wrong.length >= 3) items.push({ key: 'fix', icon: '🔁', title: 'לתקן טעויות', desc: 'שאלות שטעית בהן בפעם האחרונה', ctx: subjOk[wrong[0].subject], mode: 'fix', qids: shuffle(wrong.map(function (q) { return q.id; })).slice(0, 8), len: Math.min(8, wrong.length), acc: 80 });
+  if (items.length) items.push({ key: 'time', icon: '⏱️', title: PLAN_TIME_MIN + ' דקות תרגול היום', desc: 'כל דקה של לימוד ותרגול נספרת' });
+  S.plan = { day: key, items: items };
+  return S.plan;
+}
+function planTag(it) { return ['P', S.plan.day, it.key, it.len, it.acc, S.plan.items.length, uid()].join('~'); }
+function setCtx(ctx) { S.subject = subjectById(ctx.subject); S.test = ctx.test || null; }
+function startPlanItem(k) {
+  var plan = buildPlan(), it = plan.items.filter(function (x) { return x.key === k; })[0];
+  if (!it || it.key === 'time') return;
+  setCtx(it.ctx);
+  if (it.key === 'study') {
+    var tp = S.data.topics.filter(function (t) { return t.subject === it.ctx.subject && t.id === it.topic; })[0];
+    S.studyStart = Date.now();
+    view(header('📖 ' + tp.title) + '<div class="card study"><span class="chip">משימה של היום</span><h2>' + esc(tp.title) + '</h2>' + rich(tp.expl) +
+      '<div class="fb info">אחרי הקריאה יש ' + it.len + ' שאלות על הנושא. כדי לסיים את המשימה צריך לפחות ' + it.acc + '% נכונות.</div>' +
+      '<div class="row" style="margin-top:14px"><button onclick="studyDone()">קראתי, לבדיקה ←</button><button class="sec" onclick="showMain()">אחר כך</button></div></div>');
+    return;
+  }
+  startSession(it.mode, it.topic, { len: it.len, tag: planTag(it), item: it, qids: it.qids });
+}
+function studyDone() {
+  var it = buildPlan().items.filter(function (x) { return x.key === 'study'; })[0];
+  var tag = planTag(it), sec = Math.round((Date.now() - (S.studyStart || Date.now())) / 1000);
+  var rec = { rid: uid(), user: S.user, ts: Date.now(), subject: it.ctx.subject, test: it.ctx.test ? it.ctx.test.id : '', topic: it.topic, qid: 'study:' + it.topic, type: 'study', correct: true, given: '', sec: Math.min(sec, 900), session: tag, self: false };
+  var qq = loadQ(); qq.push(rec); saveQ(qq); S.rows.push({ ts: rec.ts, correct: true, session: tag, sec: rec.sec, type: 'study' }); flush();
+  startSession('topic', it.topic, { len: it.len, tag: tag, item: it });
+}
+function itemState(it, d) {
+  if (it.key === 'time') return { done: d && d.minutes >= PLAN_TIME_MIN, text: (d ? d.minutes : 0) + ' מתוך ' + PLAN_TIME_MIN + ' דקות', pct: Math.min(100, Math.round(100 * (d ? d.minutes : 0) / PLAN_TIME_MIN)) };
+  var r = d && d.items[it.key], done = !!(d && d.done[it.key]);
+  var text = it.len + ' שאלות · צריך ' + it.acc + '% נכונות';
+  if (!done && r && r.last) text = 'בניסיון האחרון: ' + r.last.c + ' מתוך ' + r.last.n + (r.last.n < r.last.need ? ' (לא הגעת לסוף)' : '') + ' · צריך ' + it.acc + '%';
+  return { done: done, text: text, pct: done ? 100 : 0 };
+}
+function planHtml() {
+  var plan = buildPlan();
+  if (!plan.items.length) return '';
+  var st = myStats(), d = st.days[plan.day], done = 0;
+  var rows = plan.items.map(function (it) {
+    var s = itemState(it, d); if (s.done) done++;
+    var btn = it.key === 'time' ? '' : s.done ? '<span class="badge b-strong">הושלם ✓</span>' : '<button onclick="startPlanItem(\'' + it.key + '\')">' + (d && d.items[it.key] ? 'עוד ניסיון' : 'להתחיל') + '</button>';
+    return '<div class="task' + (s.done ? ' done' : '') + '"><div class="ti">' + (s.done ? '✅' : it.icon) + '</div><div class="tb"><b>' + esc(it.title) + '</b><div class="muted">' + esc(it.desc) + '</div><div class="muted">' + esc(s.text) + '</div>' +
+      (it.key === 'time' ? '<div class="bar"><i style="width:' + s.pct + '%"></i></div>' : '') + '</div><div>' + btn + '</div></div>';
+  }).join('');
+  var all = done >= plan.items.length;
+  return '<div class="card plan"><div class="row" style="justify-content:space-between"><h2 style="margin:0">📋 המשימות של היום</h2><span class="chip">' + done + ' מתוך ' + plan.items.length + '</span></div>' +
+    '<div class="progress" style="margin:10px 0"><i style="width:' + Math.round(100 * done / plan.items.length) + '%"></i></div>' +
+    (all ? '<div class="fb ok center"><div class="big-emoji">🏆</div><b>כל המשימות של היום הושלמו! הגביע שלך.</b></div>' : '<p class="muted">מסיימים את כל המשימות ומקבלים את הגביע של היום 🏆. משימה נחשבת רק אם עונים על כל השאלות עם מספיק נכונות.</p>') +
+    rows + '</div>';
+}
+var BADGES = [
+  { id: 'cup1', icon: '🏆', name: 'גביע ראשון', need: 'לסיים יום שלם של משימות', ok: function (x) { return x.st.trophies >= 1; } },
+  { id: 'cup5', icon: '🥇', name: '5 גביעים', need: 'לאסוף 5 גביעים יומיים', ok: function (x) { return x.st.trophies >= 5; } },
+  { id: 'fire3', icon: '🔥', name: 'רצף 3 ימים', need: '3 ימים ברצף עם גביע', ok: function (x) { return x.st.bestStreak >= 3; } },
+  { id: 'fire7', icon: '☄️', name: 'רצף שבוע', need: '7 ימים ברצף עם גביע', ok: function (x) { return x.st.bestStreak >= 7; } },
+  { id: 'hour', icon: '⏱️', name: 'שעה מלאה', need: '60 דקות תרגול ביום אחד', ok: function (x) { return x.maxMin >= 60; } },
+  { id: 'c100', icon: '💯', name: '100 תשובות נכונות', need: '100 תשובות נכונות', ok: function (x) { return x.correct >= 100; } },
+  { id: 'c500', icon: '🚀', name: '500 תשובות נכונות', need: '500 תשובות נכונות', ok: function (x) { return x.correct >= 500; } },
+  { id: 'mock90', icon: '📝', name: 'מבחן ניסיון 90%', need: '90% ומעלה במבחן ניסיון של היום', ok: function (x) { return x.mock90; } },
+  { id: 'brain', icon: '🧠', name: 'שולטת בנושא', need: 'נושא אחד ברמת "חזק"', ok: function (x) { return x.strong >= 1; } },
+  { id: 'brain5', icon: '👑', name: 'שולטת ב-5 נושאים', need: '5 נושאים ברמת "חזק"', ok: function (x) { return x.strong >= 5; } },
+  { id: 'ready', icon: '🎓', name: 'מוכנה למבחן', need: '80% מוכנות למבחן או בוחן', ok: function (x) { return x.ready; } }
+];
+function rewardsData() {
+  var st = myStats(), x = { st: st, correct: 0, maxMin: 0, mock90: false, strong: 0, ready: false };
+  Object.keys(st.days).forEach(function (k) { var d = st.days[k]; x.correct += d.correct; x.maxMin = Math.max(x.maxMin, d.minutes); var m = d.items.mock; if (m && m.best >= 90 && d.done.mock) x.mock90 = true; });
+  S.data.topics.forEach(function (t) { var s = topicAt(t.subject, t.id, Infinity); if (s.n >= 5 && s.acc >= 0.8) x.strong++; });
+  S.data.tests.forEach(function (t) {
+    var ts = ctxTopics(testCtx(t)); if (!ts.length) return;
+    var r = ts.reduce(function (a, tp) { var s = topicAt(t.subject, tp.id, Infinity); return a + (s.acc || 0) * Math.min(1, s.n / 5); }, 0) / ts.length;
+    if (r >= 0.8) x.ready = true;
+  });
+  x.streak = planStreak_(st, todayKey());
+  x.level = 1 + Math.floor(st.points / 500);
+  x.lvlPct = Math.round(100 * (st.points % 500) / 500);
+  return x;
+}
+function rewardsHtml() {
+  var x = rewardsData();
+  return '<div class="card"><h2>⭐ הגביעים שלי</h2><div class="stats"><div class="stat"><b>' + x.st.points + '</b>⭐ נקודות</div><div class="stat"><b>' + x.level + '</b>רמה</div><div class="stat"><b>' + x.streak + '</b>🔥 ימים ברצף</div><div class="stat"><b>' + x.st.trophies + '</b>🏆 גביעים</div></div>' +
+    '<div class="muted">עוד ' + (500 - x.st.points % 500) + ' נקודות לרמה ' + (x.level + 1) + '</div><div class="bar"><i style="width:' + x.lvlPct + '%"></i></div>' +
+    '<p class="muted" style="margin-top:8px">10 ⭐ על כל תשובה נכונה, 50 ⭐ על כל משימה, ועוד 150 ⭐ על הגביע של היום.</p>' +
+    '<div class="badges">' + BADGES.map(function (b) { var ok = b.ok(x); return '<div class="bdg' + (ok ? '' : ' off') + '" title="' + esc(b.need) + '"><div class="be">' + b.icon + '</div><div>' + esc(b.name) + '</div>' + (ok ? '' : '<div class="muted" style="font-size:.75rem">' + esc(b.need) + '</div>') + '</div>'; }).join('') + '</div></div>';
+}
+function planSummaryHtml(ss, n, c) {
+  var it = ss.item, ok = n >= ss.len && c * 100 >= it.acc * n;
+  var st = myStats(), d = st.days[todayKey()];
+  var html = '<div class="card center">';
+  if (ok) html += '<div class="fb ok"><b>✅ המשימה "' + esc(it.title) + '" הושלמה!</b> +50 ⭐</div>';
+  else html += '<div class="fb bad"><b>המשימה עוד לא הושלמה.</b> ' + (n < ss.len ? 'צריך לענות על כל ' + ss.len + ' השאלות.' : 'צריך לפחות ' + it.acc + '% נכונות, והפעם היו ' + Math.round(100 * c / Math.max(n, 1)) + '%.') + ' אפשר לנסות שוב, עם שאלות אחרות.</div>';
+  if (d && d.trophy && S.cupShown !== todayKey()) { S.cupShown = todayKey(); html += '<div class="big-emoji">🏆</div><h2>קיבלת את הגביע של היום!</h2><p>+150 ⭐. מחר ממשיכים את הרצף 🔥</p>'; }
+  html += '<div class="row" style="justify-content:center;margin-top:10px">' + (ok ? '' : '<button onclick="startPlanItem(\'' + it.key + '\')">לנסות שוב</button>') + '<button class="sec" onclick="showMain()">📋 למשימות של היום</button></div></div>';
+  return html;
 }
 
 // ---------- מסכים: תלמיד ----------
@@ -313,7 +517,7 @@ function testCard(t) {
     icon(sb) + ' ' + esc(sb.name) + '<span class="muted" style="display:block;font-size:.85rem">' + esc(t.name) + '</span></span>' + countdown(t) + '</button>';
 }
 function mainHtml() {
-  var up = upcoming(null), html = '';
+  var up = upcoming(null), html = planHtml() + rewardsHtml();
   html += '<div class="card"><h2>מה בקרוב</h2>' + (up.length ? up.map(testCard).join('') : '<p class="muted">אין כרגע מבחן או בוחן קרוב. אפשר ללמוד ולתרגל בכל מקצוע.</p>') + '</div>';
   html += '<div class="card"><h2>המקצועות</h2><p class="muted">לימוד ותרגול של כל החומר במקצוע.</p>' +
     (S.data.subjects.length ? S.data.subjects.map(function (sb) {
@@ -371,10 +575,11 @@ function showStudy() {
 
 // ---------- תרגול ----------
 function mockLen() { var n = testTopics().length; return Math.min(Math.max(n * 2, 10), 20, testQs().length); }
-function startSession(mode, topic) {
+function startSession(mode, topic, opts) {
+  opts = opts || {};
   var order = shuffle(testTopics().map(function (t) { return t.id; }));
-  var len = mode === 'topic' ? TOPIC_LEN : mode === 'mock' ? mockLen() : SESSION_LEN;
-  S.sess = { id: uid(), mode: mode, topic: topic || null, len: len, i: 0, used: {}, results: [], streak: 0, order: order.concat(shuffle(order)), lastType: null };
+  var len = opts.len || (mode === 'topic' ? TOPIC_LEN : mode === 'mock' ? mockLen() : SESSION_LEN);
+  S.sess = { id: opts.tag || uid(), mode: mode, topic: topic || null, len: len, i: 0, used: {}, results: [], streak: 0, order: order.concat(shuffle(order)), lastType: null, item: opts.item || null, qids: opts.qids || null };
   nextQuestion();
 }
 function nextQuestion() {
@@ -387,7 +592,7 @@ function nextQuestion() {
 }
 function renderQuestion(q) {
   var ss = S.sess;
-  var tp = testTopics().filter(function (t) { return t.id === q.topic; })[0] || { title: '' };
+  var tp = S.data.topics.filter(function (t) { return t.subject === q.subject && t.id === q.topic; })[0] || { title: '' };
   var html = '<div class="top"><button class="ghost" onclick="endSession()">✕ סיום</button><div class="muted">שאלה ' + (ss.i + 1) + ' מתוך ' + ss.len + '</div><div>' + (ss.streak >= 2 ? '🔥 ' + ss.streak : '') + '</div></div>' +
     '<div class="progress"><i style="width:' + Math.round(100 * ss.i / ss.len) + '%"></i></div>' +
     '<div class="card"><span class="chip">' + esc(tp.title) + '</span><div style="margin-top:8px;font-weight:500">' + rich(q.q) + '</div>';
@@ -669,7 +874,7 @@ function solHtml(q, after) {
 
 // ---------- סיכום ----------
 function endSession() {
-  if (S.sess && S.sess.results.length) showSummary(); else showHome();
+  if (S.sess && S.sess.results.length) showSummary(); else if (S.sess && S.sess.item) { S.sess = null; showMain(); } else showHome();
 }
 function showSummary() {
   var ss = S.sess, n = ss.results.length, c = ss.results.filter(function (r) { return r.ok; }).length;
@@ -678,12 +883,12 @@ function showSummary() {
   var msg = p >= 0.9 ? 'מצוין! נראה שהחומר יושב טוב.' : p >= 0.7 ? 'יפה מאוד! עוד קצת תרגול וזה סגור.' : p >= 0.5 ? 'בכיוון הנכון. כדאי לחזור על הנושאים שסומנו.' : 'זה בדיוק הזמן לתרגל. כל טעות עכשיו היא נקודה במבחן.';
   var byT = {};
   ss.results.forEach(function (r) { var b = byT[r.q.topic] || (byT[r.q.topic] = { n: 0, c: 0 }); b.n++; if (r.ok) b.c++; });
-  var html = '<div class="card center"><div class="big-emoji">' + emoji + '</div><h1>' + c + ' מתוך ' + n + '</h1><p>' + msg + '</p></div><div class="card"><h2>לפי נושא</h2>';
-  testTopics().forEach(function (t) {
-    var b = byT[t.id]; if (!b) return;
+  var html = (ss.item ? planSummaryHtml(ss, n, c) : '') + '<div class="card center"><div class="big-emoji">' + emoji + '</div><h1>' + c + ' מתוך ' + n + '</h1><p>' + msg + '</p></div><div class="card"><h2>לפי נושא</h2>';
+  S.data.topics.forEach(function (t) {
+    var b = byT[t.id]; if (!b || !ss.results.some(function (r) { return r.q.subject === t.subject && r.q.topic === t.id; })) return;
     html += '<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>' + esc(t.title) + '</span><span class="badge ' + (b.c === b.n ? 'b-strong' : b.c / b.n >= 0.5 ? 'b-ok' : 'b-weak') + '">' + b.c + '/' + b.n + '</span></div>';
   });
-  html += '<div class="row" style="margin-top:14px"><button onclick="startSession(\'' + ss.mode + '\'' + (ss.topic ? ',\'' + esc(ss.topic) + '\'' : '') + ')">עוד סבב</button><button class="sec" onclick="showHome()">למסך הראשי</button></div></div>';
+  html += ss.item ? '</div>' : '<div class="row" style="margin-top:14px"><button onclick="startSession(\'' + ss.mode + '\'' + (ss.topic ? ',\'' + esc(ss.topic) + '\'' : '') + ')">עוד סבב</button><button class="sec" onclick="showHome()">למסך הראשי</button></div></div>';
   S.sess = null;
   view(html);
 }
@@ -722,6 +927,14 @@ function renderDashboard(d) {
     html += '<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">' + esc(k.name) + '</h2><span class="muted">תרגול אחרון: ' + daysAgo(k.last) + '</span></div>';
     if (!k.answers) { html += '<p class="muted">' + (k.subjects.length ? 'עוד אין תרגול.' : 'עוד אין מקצוע משויך. מוסיפים בגיליון, בלשונית משתמשים.') + '</p></div>'; return; }
     html += '<div class="stats"><div class="stat"><b>' + k.answers + '</b>תשובות</div><div class="stat"><b>' + pct(k.acc) + '</b>נכונות</div><div class="stat"><b>' + k.minutes + '</b>דקות תרגול</div><div class="stat"><b>' + k.days + '</b>ימי תרגול</div></div>';
+    if (k.plan) {
+      var pt = k.plan.today;
+      html += '<div class="fb info"><b>📋 התוכנית היומית</b><div>היום: ' + (pt.total ? pt.doneCount + ' מתוך ' + pt.total + ' משימות' : 'עוד לא התחילה משימה') + ' · ' + pt.minutes + ' מתוך ' + k.plan.goal + ' דקות' + (pt.trophy ? ' · 🏆 קיבלה גביע' : '') + '</div>' +
+        '<div>🔥 ' + k.plan.streak + ' ימים ברצף · 🏆 ' + k.plan.trophies + ' גביעים · ⭐ ' + k.plan.points + ' נקודות</div>' +
+        '<div class="row" style="gap:4px;margin-top:6px">' + k.plan.week.map(function (w) {
+          return '<span class="chip" title="' + esc(w.day) + '" style="background:' + (w.trophy ? 'var(--okbg)' : w.total ? 'var(--midbg)' : '#f3f4f6') + '">' + esc(w.day.slice(8) + '.' + w.day.slice(5, 7)) + ' ' + (w.trophy ? '🏆' : w.total ? w.doneCount + '/' + w.total : '·') + '</span>';
+        }).join('') + '</div></div>';
+    }
     var mx = Math.max.apply(null, k.activity.map(function (a) { return a.n; }).concat([1]));
     html += '<div class="muted">פעילות ב-14 הימים האחרונים</div><div class="spark">' + k.activity.map(function (a) { return '<i title="' + esc(a.day + ': ' + a.n) + '" style="height:' + Math.round(100 * a.n / mx) + '%"></i>'; }).join('') + '</div>';
     k.subjects.forEach(function (t) {

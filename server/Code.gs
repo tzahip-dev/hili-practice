@@ -195,7 +195,7 @@ function bootstrap(name, code) {
   var u = auth_(name, code, cat);
   var ids = mySubjects_(u, cat);
   var history = logRows_(cat).filter(function (l) { return l.user === u.name; })
-    .map(function (l) { return [l.qid, l.correct ? 1 : 0, l.ts]; });
+    .map(function (l) { return [l.qid, l.correct ? 1 : 0, l.ts, l.session, l.sec, l.type]; });
   return {
     user: { name: u.name, role: u.role },
     subjects: cat.subjects.filter(function (x) { return ids.indexOf(x.id) >= 0; }),
@@ -261,13 +261,21 @@ function getDashboard(name, code) {
   var tz = Session.getScriptTimeZone();
 
   var kids = students.map(function (st) {
-    var mine = logs.filter(function (l) { return l.user === st.name; }).sort(function (a, b) { return a.ts - b.ts; });
+    var all = logs.filter(function (l) { return l.user === st.name; }).sort(function (a, b) { return a.ts - b.ts; });
+    var mine = all.filter(function (l) { return l.type !== 'study'; });
     var days = {};
     var minutes = 0;
-    mine.forEach(function (l) {
+    all.forEach(function (l) {
       days[Utilities.formatDate(new Date(l.ts), tz, 'yyyy-MM-dd')] = true;
-      minutes += Math.min(l.sec, 300) / 60;
+      minutes += Math.min(l.sec, l.type === 'study' ? 900 : 300) / 60;
     });
+    var pst = planStats_(all, function (ts) { return Utilities.formatDate(new Date(ts), tz, 'yyyy-MM-dd'); });
+    var todayK = Utilities.formatDate(new Date(now), tz, 'yyyy-MM-dd');
+    var blank = function (k) { return { day: k, doneCount: 0, total: 0, minutes: 0, trophy: false }; };
+    var pick = function (k) { var d = pst.days[k]; return d ? { day: k, doneCount: d.doneCount, total: d.total, minutes: d.minutes, trophy: d.trophy } : blank(k); };
+    var week = [];
+    for (var w = 6; w >= 0; w--) week.push(pick(planAddDays_(todayK, -w)));
+    var plan = { today: pick(todayK), week: week, streak: planStreak_(pst, todayK), trophies: pst.trophies, points: pst.points, goal: PLAN_TIME_MIN };
     var activity = [];
     for (var i = 13; i >= 0; i--) {
       var d = Utilities.formatDate(new Date(now - i * DAY), tz, 'yyyy-MM-dd');
@@ -315,8 +323,53 @@ function getDashboard(name, code) {
     var correct = mine.filter(function (l) { return l.correct; }).length;
     return {
       name: st.name, answers: mine.length, acc: mine.length ? correct / mine.length : null, minutes: Math.round(minutes),
-      days: Object.keys(days).length, last: mine.length ? mine[mine.length - 1].ts : null, activity: activity, subjects: mySubs
+      days: Object.keys(days).length, last: all.length ? all[all.length - 1].ts : null, activity: activity, subjects: mySubs, plan: plan
     };
   });
   return { kids: kids, generated: now };
+}
+
+// ---------- תוכנית יומית: חישוב משותף לאתר ולשרת ----------
+// תג סשן של משימה: P~יום~משימה~מספר שאלות~אחוז נדרש~מספר משימות ביום~מזהה
+var PLAN_TIME_MIN = 60;
+function planAddDays_(key, n) { return new Date(new Date(key + 'T12:00:00Z').getTime() + n * 86400000).toISOString().slice(0, 10); }
+function planStats_(rows, dayOf) {
+  var days = {}, sessions = {}, order = [];
+  function day(k) { return days[k] || (days[k] = { day: k, minutes: 0, answers: 0, correct: 0, total: 0, done: {}, items: {} }); }
+  rows.forEach(function (r) {
+    var d = day(dayOf(r.ts));
+    d.minutes += Math.min(Number(r.sec) || 0, r.type === 'study' ? 900 : 300) / 60;
+    if (r.type !== 'study') { d.answers++; if (r.correct) d.correct++; }
+    var sid = String(r.session || ''), p = sid.split('~');
+    if (p[0] !== 'P' || p.length < 7) return;
+    var s = sessions[sid];
+    if (!s) { s = sessions[sid] = { day: p[1], key: p[2], need: Number(p[3]) || 1, acc: Number(p[4]) || 0, total: Number(p[5]) || 0, n: 0, c: 0, ts: r.ts }; order.push(sid); }
+    if (r.type === 'study') return;
+    s.n++; if (r.correct) s.c++;
+  });
+  order.forEach(function (sid) {
+    var s = sessions[sid], d = day(s.day);
+    d.total = Math.max(d.total, s.total);
+    var it = d.items[s.key] || (d.items[s.key] = { tries: 0, last: null, best: 0 });
+    it.tries++;
+    it.last = { n: s.n, c: s.c, need: s.need, acc: s.acc };
+    if (s.n) it.best = Math.max(it.best, Math.round(100 * s.c / s.n));
+    if (s.n >= s.need && s.c * 100 >= s.acc * s.n) d.done[s.key] = 1;
+  });
+  var keys = Object.keys(days).sort(), points = 0, trophies = 0, bestStreak = 0, run = 0, prev = null;
+  keys.forEach(function (k) {
+    var d = days[k];
+    d.minutes = Math.round(d.minutes);
+    if (d.total && d.minutes >= PLAN_TIME_MIN) d.done.time = 1;
+    d.doneCount = Object.keys(d.done).length;
+    d.trophy = d.total > 0 && d.doneCount >= d.total;
+    points += d.correct * 10 + d.doneCount * 50 + (d.trophy ? 150 : 0);
+    if (d.trophy) { trophies++; run = (prev && planAddDays_(prev, 1) === k) ? run + 1 : 1; prev = k; bestStreak = Math.max(bestStreak, run); }
+  });
+  return { days: days, points: points, trophies: trophies, bestStreak: bestStreak };
+}
+function planStreak_(st, todayKey) {
+  var k = st.days[todayKey] && st.days[todayKey].trophy ? todayKey : planAddDays_(todayKey, -1), n = 0;
+  while (st.days[k] && st.days[k].trophy) { n++; k = planAddDays_(k, -1); }
+  return n;
 }
